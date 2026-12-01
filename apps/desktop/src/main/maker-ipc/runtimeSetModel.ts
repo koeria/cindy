@@ -9,6 +9,7 @@ import {
   normalizeSessionProviderId,
   setSessionProvider,
 } from '../maker-host/session-provider-store.js';
+import { noteExplicitSubscriptionSourceSelection } from '../subscription-accounts/sourceSelection.js';
 // type-only import:编译期擦除,不会把 codex-proxy-host 的运行时依赖拖进本模块/单测。
 import type { CodexProxyAuthInjection } from '../maker-host/codex-proxy-host.desktop.js';
 import {
@@ -311,7 +312,10 @@ export async function applyRuntimeSetModelChange(
     if (input.beforeMutation) await input.beforeMutation();
     input.admit?.();
     await input.relinkCodexThread?.();
-    if (providerId !== undefined) setSessionProvider(sessionId, nextProviderId);
+    if (providerId !== undefined) {
+      setSessionProvider(sessionId, nextProviderId);
+      if (nextProviderId) noteExplicitSubscriptionSourceSelection(sessionId, nextProviderId);
+    }
     input.wakeSessionInputQueue?.(sessionId);
     return { status: 'applied', persistedRoute: true };
   }
@@ -446,7 +450,10 @@ export async function applyRuntimeSetModelChange(
       }
       throw error;
     }
-    if (providerId !== undefined) setSessionProvider(sessionId, nextProviderId);
+    if (providerId !== undefined) {
+      setSessionProvider(sessionId, nextProviderId);
+      if (nextProviderId) noteExplicitSubscriptionSourceSelection(sessionId, nextProviderId);
+    }
     // close + route 都落定后再唤醒队列:排队消息按新凭证形态 lazy-create 派发。
     input.wakeSessionInputQueue?.(sessionId);
     logger?.info('set-model: closed live session for route rebuild', {
@@ -473,6 +480,7 @@ export async function applyRuntimeSetModelChange(
   input.admit?.();
   if (providerId !== undefined) {
     setSessionProvider(sessionId, nextProviderId);
+    if (nextProviderId) noteExplicitSubscriptionSourceSelection(sessionId, nextProviderId);
     // 显式选源且无需切换 → 取消尚未兑现的 pending(后选覆盖先选)。
     input.clearPendingCredentialSwitch?.(sessionId);
   } else if (pendingTarget !== undefined) {
